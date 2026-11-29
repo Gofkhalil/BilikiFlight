@@ -275,6 +275,7 @@ async def plan_turn(db, user, plan, history, message):
         sel.pop("hotel", None)
     msg = []
     cards = []
+    found = {}
     scope = criteria.get("scope", "both")
     if decision.action != "advice":
         for kind in ("flights", "hotels"):
@@ -361,23 +362,20 @@ async def plan_turn(db, user, plan, history, message):
                             Decimal(row.get("amount") or "Infinity"),
                         )
                     )
-                if decision.action == "cheaper":
+                if decision.action == "cheaper" or (
+                    decision.action == "replace_hotel" and kind == "hotels"
+                ):
                     results = sorted(
                         results, key=lambda x: (x["currency"], Decimal(x["amount"]))
                     )
                 inv[kind] = results
                 cards.extend(results[:4])
+                found[kind] = len(results)
                 if kind == "hotels" and not results:
                     msg.append(
                         "No matching hotel rate was found for these criteria."
                         if decision.language == "en"
                         else "Aucun tarif hôtelier correspondant à ces critères n’a été trouvé."
-                    )
-                elif decision.language == "en":
-                    msg.append(f"{len(results)} {kind} found.")
-                else:
-                    msg.append(
-                        f"{len(results)} {'vol(s)' if kind == 'flights' else 'hébergement(s)'} pour ces critères."
                     )
             except (HTTPException, DuffelError, ValidationError) as exc:
                 msg.append(
@@ -404,6 +402,40 @@ async def plan_turn(db, user, plan, history, message):
                         )
                         + f" · {old['amount']} → {cheapest['amount']} {old['currency']}."
                     )
+    if found:
+        if decision.language == "en":
+            if decision.action == "replace_hotel" and "hotels" in found:
+                summary = f"I updated the hotels and ordered the {found['hotels']} offers by price within each currency."
+            else:
+                counts = []
+                if "flights" in found:
+                    counts.append(f"{found['flights']} flights")
+                if "hotels" in found:
+                    counts.append(f"{found['hotels']} hotels")
+                summary = "I found " + " and ".join(counts) + ". The current offers are shown below."
+            if decision.action in ("replace_hotel", "cheaper") and "hotels" in found and inv.get("flights"):
+                summary += (
+                    " Your selected flight is preserved."
+                    if sel.get("flight")
+                    else " No flight is selected yet; choose one below to keep it."
+                )
+        else:
+            if decision.action == "replace_hotel" and "hotels" in found:
+                summary = f"J’ai actualisé les hôtels et classé les {found['hotels']} offres par prix dans chaque devise."
+            else:
+                counts = []
+                if "flights" in found:
+                    counts.append(f"{found['flights']} vols")
+                if "hotels" in found:
+                    counts.append(f"{found['hotels']} hôtels")
+                summary = "J’ai trouvé " + " et ".join(counts) + ". Les offres actuelles sont affichées ci-dessous."
+            if decision.action in ("replace_hotel", "cheaper") and "hotels" in found and inv.get("flights"):
+                summary += (
+                    " Le vol sélectionné est conservé."
+                    if sel.get("flight")
+                    else " Aucun vol n’est encore sélectionné : clique sur « Ajouter le vol » pour le conserver."
+                )
+        msg.insert(0, summary)
     # Use the model's conversation text only when there is no search outcome to report.
     if not msg and decision.reply:
         msg.append(decision.reply)
