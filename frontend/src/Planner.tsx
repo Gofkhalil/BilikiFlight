@@ -177,6 +177,18 @@ export function Planner({
   });
   const p = plan.data;
   const c = p?.criteria || {};
+  const flights = p?.selection.flight
+    ? [
+        ...p.inventory.flights.filter((f) => f.id === p.selection.flight?.id),
+        ...p.inventory.flights.filter((f) => f.id !== p.selection.flight?.id),
+      ]
+    : p?.inventory.flights || [];
+  const hotels = p?.selection.hotel
+    ? [
+        ...p.inventory.hotels.filter((h) => h.id === p.selection.hotel?.id),
+        ...p.inventory.hotels.filter((h) => h.id !== p.selection.hotel?.id),
+      ]
+    : p?.inventory.hotels || [];
   useEffect(() => {
     if (initial) {
       setDraft(initial);
@@ -206,6 +218,9 @@ export function Planner({
         message: text,
       });
       qc.setQueryData(["plan", id], result.plan);
+      setShowAllFlights(false);
+      setShowAllHotels(false);
+      setShowAllPacks(false);
       consume();
       setDraft("");
       await Promise.all([
@@ -364,6 +379,12 @@ export function Planner({
           )}
           {p && (
             <>
+              {(flights.length > 0 || hotels.length > 0) && (
+                <div className="offer-catalogue-head">
+                  <strong>Offres actuelles du voyage</strong>
+                  <small>Cette sélection reflète la dernière recherche.</small>
+                </div>
+              )}
               {p.inventory.flights.length > 0 && (
                 <section className="offer-section" aria-label="Offres de vol">
                   <div className="offer-section-head">
@@ -371,12 +392,14 @@ export function Planner({
                       Vols <span>{p.inventory.flights.length}</span>
                     </h3>
                     <small>
-                      Choisissez une offre avant de confirmer son prix.
+                      {p.selection.flight
+                        ? "Vol sélectionné en premier."
+                        : "Aucun vol sélectionné pour le moment."}
                     </small>
                   </div>
                   <div className="inline-results">
-                    {p.inventory.flights
-                      .slice(0, showAllFlights ? undefined : 3)
+                    {flights
+                      .slice(0, showAllFlights ? undefined : 2)
                       .map((f) => (
                         <article
                           className={
@@ -401,14 +424,14 @@ export function Planner({
                         </article>
                       ))}
                   </div>
-                  {p.inventory.flights.length > 3 && (
+                  {p.inventory.flights.length > 2 && (
                     <button
                       className="offer-more"
                       onClick={() => setShowAllFlights(!showAllFlights)}
                     >
                       {showAllFlights
                         ? "Afficher moins de vols"
-                        : `Voir les ${p.inventory.flights.length - 3} autres vols`}
+                        : `Voir les ${p.inventory.flights.length - 2} autres vols`}
                     </button>
                   )}
                 </section>
@@ -422,81 +445,75 @@ export function Planner({
                     <small>Prix indicatif avant le choix de la chambre.</small>
                   </div>
                   <div className="inline-results">
-                    {p.inventory.hotels
-                      .slice(0, showAllHotels ? undefined : 3)
-                      .map((h) => (
-                        <article
-                          className={
-                            "choice " +
-                            (p.selection.hotel?.id === h.id
-                              ? "is-selected"
-                              : "")
-                          }
-                          key={h.id}
-                        >
-                          {h.photo && (
-                            <img src={h.photo} alt="" loading="lazy" />
-                          )}
-                          <div className="offer-card-top">
-                            <span className="offer-type">
-                              <HotelIcon size={15} /> Hôtel
+                    {hotels.slice(0, showAllHotels ? undefined : 2).map((h) => (
+                      <article
+                        className={
+                          "choice " +
+                          (p.selection.hotel?.id === h.id ? "is-selected" : "")
+                        }
+                        key={h.id}
+                      >
+                        {h.photo && <img src={h.photo} alt="" loading="lazy" />}
+                        <div className="offer-card-top">
+                          <span className="offer-type">
+                            <HotelIcon size={15} /> Hôtel
+                          </span>
+                          {!!h.rating && (
+                            <span className="offer-provider">
+                              {h.rating} étoiles
                             </span>
-                            {!!h.rating && (
-                              <span className="offer-provider">
-                                {h.rating} étoiles
-                              </span>
-                            )}
-                          </div>
-                          <h4>{h.name}</h4>
-                          <p className="offer-summary" title={h.address}>
-                            {h.address || "Adresse à préciser"}
-                          </p>
-                          <div className="offer-price">
-                            <strong>{cash(h.amount, h.currency)}</strong>
-                            <span>Prix affiché · chambre à vérifier</span>
-                          </div>
-                          <details className="offer-details">
-                            <summary>Équipements et détails</summary>
-                            <HotelFacts hotel={h} />
-                            {!!h.matches?.length && (
-                              <p>Vos critères : {h.matches.join(", ")}</p>
-                            )}
-                            {h.check_in_date && h.check_out_date && (
-                              <p>
-                                Séjour : {dates(h.check_in_date)} –{" "}
-                                {dates(h.check_out_date)}
-                              </p>
-                            )}
-                          </details>
-                          <button
-                            className="offer-card-action"
-                            aria-pressed={p.selection.hotel?.id === h.id}
-                            onClick={() => pick({ hotel: h.id })}
-                          >
-                            {p.selection.hotel?.id === h.id
-                              ? "Hôtel sélectionné"
-                              : "Choisir cet hôtel"}
-                            <ArrowRight size={15} />
-                          </button>
-                          {!p.demo && (
-                            <button
-                              className="offer-card-secondary"
-                              onClick={() => room(h)}
-                            >
-                              Voir les chambres <ArrowRight size={14} />
-                            </button>
                           )}
-                        </article>
-                      ))}
+                        </div>
+                        <h4>{h.name}</h4>
+                        <p className="offer-summary" title={h.address}>
+                          {h.address || "Adresse à préciser"}
+                        </p>
+                        <div className="offer-price">
+                          <strong>{cash(h.amount, h.currency)}</strong>
+                          <span>Prix affiché · chambre à vérifier</span>
+                        </div>
+                        <details className="offer-details">
+                          <summary>Équipements et détails</summary>
+                          <HotelFacts hotel={h} />
+                          {!!h.matches?.length && (
+                            <p>Vos critères : {h.matches.join(", ")}</p>
+                          )}
+                          {h.check_in_date && h.check_out_date && (
+                            <p>
+                              Séjour : {dates(h.check_in_date)} –{" "}
+                              {dates(h.check_out_date)}
+                            </p>
+                          )}
+                        </details>
+                        <button
+                          className="offer-card-action"
+                          aria-pressed={p.selection.hotel?.id === h.id}
+                          onClick={() => pick({ hotel: h.id })}
+                        >
+                          {p.selection.hotel?.id === h.id
+                            ? "Hôtel sélectionné"
+                            : "Choisir cet hôtel"}
+                          <ArrowRight size={15} />
+                        </button>
+                        {!p.demo && (
+                          <button
+                            className="offer-card-secondary"
+                            onClick={() => room(h)}
+                          >
+                            Voir les chambres <ArrowRight size={14} />
+                          </button>
+                        )}
+                      </article>
+                    ))}
                   </div>
-                  {p.inventory.hotels.length > 3 && (
+                  {p.inventory.hotels.length > 2 && (
                     <button
                       className="offer-more"
                       onClick={() => setShowAllHotels(!showAllHotels)}
                     >
                       {showAllHotels
                         ? "Afficher moins d’hôtels"
-                        : `Voir les ${p.inventory.hotels.length - 3} autres hôtels`}
+                        : `Voir les ${p.inventory.hotels.length - 2} autres hôtels`}
                     </button>
                   )}
                 </section>
