@@ -1,3 +1,4 @@
+import { TravelMapButton } from "./TravelMap";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowRight,
@@ -771,6 +772,7 @@ export function Planner({
                   Vérifier la chambre <ArrowRight size={15} />
                 </button>
               )}
+            <TravelMapButton key={p.id} plan={p} />
             <a
               className="underlink"
               href={"/api/plans/" + p.id + "/summary.pdf"}
