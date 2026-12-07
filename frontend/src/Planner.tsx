@@ -1,3 +1,4 @@
+import { AIGuardianButton } from "./AIGuardian";
 import { TravelMapButton } from "./TravelMap";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -773,6 +774,7 @@ export function Planner({
                 </button>
               )}
             <TravelMapButton key={p.id} plan={p} />
+            <AIGuardianButton key={"guardian-" + p.id} plan={p} />
             <a
               className="underlink"
               href={"/api/plans/" + p.id + "/summary.pdf"}
