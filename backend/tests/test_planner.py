@@ -5,6 +5,7 @@ import pytest
 from fastapi import HTTPException
 from app import local_model as lm
 from app.planning import packages, matches
+from app import planning
 from app import financial, payments
 from app.models import Booking
 from app.schemas import FlightSearchIn
@@ -128,6 +129,48 @@ def test_different_currencies_not_added_and_amenities_grounded():
         == []
     )
     assert matches(hotels[0], ["piscine", "petit déjeuner"]) == ["piscine"]
+
+
+def test_hotel_change_keeps_flight_inventory_without_claiming_selection(monkeypatch):
+    from datetime import date, timedelta
+
+    start = (date.today() + timedelta(days=40)).isoformat()
+    end = (date.today() + timedelta(days=47)).isoformat()
+    criteria = dict(
+        origin="Casablanca",
+        destination="Paris",
+        departure_date=start,
+        return_date=end,
+        adults=1,
+        scope="both",
+    )
+    plan = SimpleNamespace(
+        criteria=json.dumps(criteria),
+        inventory=json.dumps({"flights": [{"id": "flight-1"}], "hotels": []}),
+        selection="{}",
+    )
+    user = SimpleNamespace(id=1, preferences_json="{}")
+
+    async def interpret(*_):
+        return lm.Decision(
+            action="replace_hotel",
+            patch=lm.Changes(scope="hotels"),
+            reply="Je conserve ce vol.",
+        )
+
+    async def search(*_):
+        return [
+            dict(id="expensive", name="A", address="Paris", amount="220", currency="EUR"),
+            dict(id="cheap", name="B", address="Paris", amount="120", currency="EUR"),
+        ]
+
+    monkeypatch.setattr(planning, "interpret", interpret)
+    monkeypatch.setattr(planning, "search_hotels", search)
+    reply, cards = asyncio.run(planning.plan_turn(None, user, plan, [], "Un hôtel moins cher"))
+    assert "Aucun vol n’est encore sélectionné" in reply
+    assert "Le vol sélectionné est conservé" not in reply
+    assert [row["id"] for row in cards] == ["cheap", "expensive"]
+    assert json.loads(plan.inventory)["flights"][0]["id"] == "flight-1"
 
 
 def test_mixed_payment_modes_rejected():

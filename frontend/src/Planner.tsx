@@ -90,36 +90,52 @@ function FlightChoice({ f }: { f: Flight }) {
   const sl = f.slices[0];
   return (
     <>
-      <div className="result-head">
-        <Plane size={16} />
-        {sl?.carrier}
+      <div className="offer-card-top">
+        <span className="offer-type">
+          <Plane size={15} /> Vol
+        </span>
+        <span className="offer-provider">
+          {sl?.carrier || "Compagnie à préciser"}
+        </span>
       </div>
-      <h4>
-        {sl?.origin} → {sl?.destination}
-      </h4>
-      <p>
-        {sl?.departure.slice(0, 10)} · {sl?.departure.slice(11, 16)} ·{" "}
-        {sl?.stops ? sl.stops + " escale(s)" : "Direct"}
+      <h4>{sl ? `${sl.origin} → ${sl.destination}` : "Trajet à préciser"}</h4>
+      <p className="offer-summary">
+        {sl?.departure ? dates(sl.departure.slice(0, 10)) : "Date à préciser"}
+        {sl?.departure ? ` · ${sl.departure.slice(11, 16)}` : ""}
+        {" · "}
+        {sl
+          ? sl.stops
+            ? `${sl.stops} escale(s)`
+            : "Direct"
+          : "Itinéraire à vérifier"}
       </p>
-      <b>{cash(f.amount, f.currency)}</b>
-      <small>
-        {" "}
-        {f.slices.length > 1 ? "aller-retour" : "aller simple"} · tous les
-        voyageurs
-      </small>
-      <details>
-        <summary>Détails du vol</summary>
+      <div className="offer-price">
+        <strong>{cash(f.amount, f.currency)}</strong>
+        <span>
+          {f.slices.length > 1 ? "Aller-retour" : "Aller simple"} · tous les
+          voyageurs
+        </span>
+      </div>
+      <details className="offer-details">
+        <summary>Horaires, bagages et conditions</summary>
         {f.slices.map((s, i) => (
           <p key={i}>
-            {s.origin} → {s.destination} · {s.departure} · {s.duration} ·{" "}
-            {s.carrier}
+            {i === 0 ? "Aller" : `Trajet ${i + 1}`} : {s.origin} →{" "}
+            {s.destination}
+            {" · "}
+            {s.departure.replace("T", " ")}
+            {" · "}
+            {s.duration} · {s.carrier}
           </p>
         ))}
         <p>
-          Classe {f.cabin || "non communiquée"} · Bagage en soute{" "}
-          {f.checked_bag ? "inclus sur tous les segments" : "à vérifier"}.
+          Classe : {f.cabin || "à préciser"} · Bagage en soute :{" "}
+          {f.checked_bag ? "inclus" : "à vérifier"}
         </p>
-        {f.expires_at && <small>Expiration {f.expires_at}</small>}
+        {f.conditions && <p>{f.conditions}</p>}
+        {f.expires_at && (
+          <small>Offre valable jusqu’au {f.expires_at.replace("T", " ")}</small>
+        )}
       </details>
     </>
   );
@@ -140,7 +156,10 @@ export function Planner({
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [mobile, setMobile] = useState(""),
-    [pending, setPending] = useState("");
+    [pending, setPending] = useState(""),
+    [showAllFlights, setShowAllFlights] = useState(false),
+    [showAllHotels, setShowAllHotels] = useState(false),
+    [showAllPacks, setShowAllPacks] = useState(false);
   const bottom = useRef<HTMLDivElement>(null);
   const history = useQuery({
     queryKey: ["conversations"],
@@ -158,11 +177,28 @@ export function Planner({
   });
   const p = plan.data;
   const c = p?.criteria || {};
+  const flights = p?.selection.flight
+    ? [
+        ...p.inventory.flights.filter((f) => f.id === p.selection.flight?.id),
+        ...p.inventory.flights.filter((f) => f.id !== p.selection.flight?.id),
+      ]
+    : p?.inventory.flights || [];
+  const hotels = p?.selection.hotel
+    ? [
+        ...p.inventory.hotels.filter((h) => h.id === p.selection.hotel?.id),
+        ...p.inventory.hotels.filter((h) => h.id !== p.selection.hotel?.id),
+      ]
+    : p?.inventory.hotels || [];
   useEffect(() => {
     if (initial) {
       setDraft(initial);
     }
   }, [initial]);
+  useEffect(() => {
+    setShowAllFlights(false);
+    setShowAllHotels(false);
+    setShowAllPacks(false);
+  }, [cid]);
   useEffect(() => {
     bottom.current?.scrollIntoView({ block: "nearest" });
   }, [messages.data, pending]);
@@ -182,6 +218,9 @@ export function Planner({
         message: text,
       });
       qc.setQueryData(["plan", id], result.plan);
+      setShowAllFlights(false);
+      setShowAllHotels(false);
+      setShowAllPacks(false);
       consume();
       setDraft("");
       await Promise.all([
@@ -287,7 +326,7 @@ export function Planner({
             <small>
               {p?.demo
                 ? "Démonstration · données fictives"
-                : "Conseiller de voyage · LM Studio"}
+                : "Conseiller de voyage · IA hébergée"}
             </small>
           </div>
         </div>
@@ -340,115 +379,225 @@ export function Planner({
           )}
           {p && (
             <>
-              <div className="inline-results">
-                {p.inventory.flights.map((f) => (
-                  <article className="choice" key={f.id}>
-                    <FlightChoice f={f} />
-                    <button onClick={() => pick({ flight: f.id })}>
-                      {p.selection.flight?.id === f.id
-                        ? "Vol sélectionné"
-                        : "Ajouter le vol"}
-                      <Plus size={15} />
+              {(flights.length > 0 || hotels.length > 0) && (
+                <div className="offer-catalogue-head">
+                  <strong>Offres actuelles du voyage</strong>
+                  <small>Cette sélection reflète la dernière recherche.</small>
+                </div>
+              )}
+              {p.inventory.flights.length > 0 && (
+                <section className="offer-section" aria-label="Offres de vol">
+                  <div className="offer-section-head">
+                    <h3>
+                      Vols <span>{p.inventory.flights.length}</span>
+                    </h3>
+                    <small>
+                      {p.selection.flight
+                        ? "Vol sélectionné en premier."
+                        : "Aucun vol sélectionné pour le moment."}
+                    </small>
+                  </div>
+                  <div className="inline-results">
+                    {flights
+                      .slice(0, showAllFlights ? undefined : 2)
+                      .map((f) => (
+                        <article
+                          className={
+                            "choice " +
+                            (p.selection.flight?.id === f.id
+                              ? "is-selected"
+                              : "")
+                          }
+                          key={f.id}
+                        >
+                          <FlightChoice f={f} />
+                          <button
+                            className="offer-card-action"
+                            aria-pressed={p.selection.flight?.id === f.id}
+                            onClick={() => pick({ flight: f.id })}
+                          >
+                            {p.selection.flight?.id === f.id
+                              ? "Vol sélectionné"
+                              : "Ajouter le vol"}
+                            <ArrowRight size={15} />
+                          </button>
+                        </article>
+                      ))}
+                  </div>
+                  {p.inventory.flights.length > 2 && (
+                    <button
+                      className="offer-more"
+                      onClick={() => setShowAllFlights(!showAllFlights)}
+                    >
+                      {showAllFlights
+                        ? "Afficher moins de vols"
+                        : `Voir les ${p.inventory.flights.length - 2} autres vols`}
                     </button>
-                  </article>
-                ))}
-              </div>
-              <div className="inline-results">
-                {p.inventory.hotels.map((h) => (
-                  <article className="choice" key={h.id}>
-                    {h.photo && (
-                      <img src={h.photo} alt={h.name} loading="lazy" />
-                    )}
-                    <div className="result-head">
-                      <HotelIcon size={15} />
-                      {h.address}
-                    </div>
-                    <h4>{h.name}</h4>
-                    <b>{cash(h.amount, h.currency)}</b>
-                    <HotelFacts hotel={h} />
-                    {h.matches?.length ? (
-                      <p>Correspond à votre demande · {h.matches.join(", ")}</p>
-                    ) : null}
-                    <button onClick={() => pick({ hotel: h.id })}>
-                      {p.selection.hotel?.id === h.id
-                        ? "Hôtel sélectionné"
-                        : "Ajouter l’hôtel"}
-                      <Plus size={15} />
+                  )}
+                </section>
+              )}
+              {p.inventory.hotels.length > 0 && (
+                <section className="offer-section" aria-label="Offres d’hôtel">
+                  <div className="offer-section-head">
+                    <h3>
+                      Hôtels <span>{p.inventory.hotels.length}</span>
+                    </h3>
+                    <small>Prix indicatif avant le choix de la chambre.</small>
+                  </div>
+                  <div className="inline-results">
+                    {hotels.slice(0, showAllHotels ? undefined : 2).map((h) => (
+                      <article
+                        className={
+                          "choice " +
+                          (p.selection.hotel?.id === h.id ? "is-selected" : "")
+                        }
+                        key={h.id}
+                      >
+                        {h.photo && <img src={h.photo} alt="" loading="lazy" />}
+                        <div className="offer-card-top">
+                          <span className="offer-type">
+                            <HotelIcon size={15} /> Hôtel
+                          </span>
+                          {!!h.rating && (
+                            <span className="offer-provider">
+                              {h.rating} étoiles
+                            </span>
+                          )}
+                        </div>
+                        <h4>{h.name}</h4>
+                        <p className="offer-summary" title={h.address}>
+                          {h.address || "Adresse à préciser"}
+                        </p>
+                        <div className="offer-price">
+                          <strong>{cash(h.amount, h.currency)}</strong>
+                          <span>Prix affiché · chambre à vérifier</span>
+                        </div>
+                        <details className="offer-details">
+                          <summary>Équipements et détails</summary>
+                          <HotelFacts hotel={h} />
+                          {!!h.matches?.length && (
+                            <p>Vos critères : {h.matches.join(", ")}</p>
+                          )}
+                          {h.check_in_date && h.check_out_date && (
+                            <p>
+                              Séjour : {dates(h.check_in_date)} –{" "}
+                              {dates(h.check_out_date)}
+                            </p>
+                          )}
+                        </details>
+                        <button
+                          className="offer-card-action"
+                          aria-pressed={p.selection.hotel?.id === h.id}
+                          onClick={() => pick({ hotel: h.id })}
+                        >
+                          {p.selection.hotel?.id === h.id
+                            ? "Hôtel sélectionné"
+                            : "Choisir cet hôtel"}
+                          <ArrowRight size={15} />
+                        </button>
+                        {!p.demo && (
+                          <button
+                            className="offer-card-secondary"
+                            onClick={() => room(h)}
+                          >
+                            Voir les chambres <ArrowRight size={14} />
+                          </button>
+                        )}
+                      </article>
+                    ))}
+                  </div>
+                  {p.inventory.hotels.length > 2 && (
+                    <button
+                      className="offer-more"
+                      onClick={() => setShowAllHotels(!showAllHotels)}
+                    >
+                      {showAllHotels
+                        ? "Afficher moins d’hôtels"
+                        : `Voir les ${p.inventory.hotels.length - 2} autres hôtels`}
                     </button>
-                    {!p.demo && (
-                      <button onClick={() => room(h)}>
-                        Voir les chambres <ArrowRight size={14} />
-                      </button>
-                    )}
-                  </article>
-                ))}
-              </div>
-              <Comparison hotels={p.inventory.hotels} />
+                  )}
+                </section>
+              )}
+              {p.inventory.hotels.length > 1 && (
+                <Comparison hotels={p.inventory.hotels} />
+              )}
               {p.packages.length > 0 && (
                 <section className="packs">
                   <h3>Vol + hôtel</h3>
-                  <p>
-                    Deux prestations distinctes. Total estimé avant vérification
-                    du vol et de la chambre.
-                  </p>
-                  {p.packages.map((pack) => (
-                    <article key={pack.name}>
-                      <div>
-                        <small>{pack.name}</small>
-                        <strong>{cash(pack.total, pack.currency)}</strong>
-                        <p>{pack.explanation}</p>
-                        <small>
-                          {Number(pack.price_difference) > 0
-                            ? "+" +
-                              cash(pack.price_difference, pack.currency) +
-                              " par rapport au moins cher"
-                            : "Prix le plus bas des combinaisons comparées"}
-                          {pack.duration_minutes
-                            ? " · " +
-                              Math.floor(pack.duration_minutes / 60) +
-                              " h " +
-                              (pack.duration_minutes % 60) +
-                              " min de vol sur le trajet complet"
-                            : ""}
-                          {pack.bag ? " · bagage inclus" : ""}
-                        </small>
-                        {pack.matches.length > 0 && (
-                          <small>
-                            Équipements demandés · {pack.matches.join(", ")}
-                          </small>
-                        )}
-                        {pack.local_fees != null && (
-                          <small>
-                            Frais indiqués sur place ·{" "}
-                            {cash(
-                              pack.local_fees,
-                              pack.local_fees_currency || pack.currency,
+                  <p>Total estimé avant vérification des deux offres.</p>
+                  {p.packages
+                    .slice(0, showAllPacks ? undefined : 3)
+                    .map((pack) => (
+                      <article key={pack.name}>
+                        <div>
+                          <small>{pack.name}</small>
+                          <strong>{cash(pack.total, pack.currency)}</strong>
+                          <details className="offer-details">
+                            <summary>Pourquoi cette combinaison ?</summary>
+                            <p>{pack.explanation}</p>
+                            <small>
+                              {Number(pack.price_difference) > 0
+                                ? "+" +
+                                  cash(pack.price_difference, pack.currency) +
+                                  " par rapport au moins cher"
+                                : "Prix le plus bas des combinaisons comparées"}
+                            </small>
+                            {!!pack.duration_minutes && (
+                              <small>
+                                Durée du vol :{" "}
+                                {Math.floor(pack.duration_minutes / 60)} h{" "}
+                                {pack.duration_minutes % 60} min
+                              </small>
                             )}
-                          </small>
-                        )}
-                        {pack.remaining != null && (
-                          <small>
-                            {Number(pack.remaining) < 0
-                              ? "Dépassement"
-                              : "Budget restant"}{" "}
-                            ·{" "}
-                            {cash(
-                              Math.abs(Number(pack.remaining)),
-                              pack.currency,
+                            {pack.bag && <small>Bagage inclus</small>}
+                            {pack.matches.length > 0 && (
+                              <small>
+                                Équipements demandés : {pack.matches.join(", ")}
+                              </small>
                             )}
-                          </small>
-                        )}
-                      </div>
-                      <button
-                        aria-label={"Choisir le voyage " + pack.name}
-                        onClick={() =>
-                          pick({ flight: pack.flight, hotel: pack.hotel })
-                        }
-                      >
-                        <ArrowUpRight size={16} />
-                      </button>
-                    </article>
-                  ))}
+                            {pack.local_fees != null && (
+                              <small>
+                                Frais sur place :{" "}
+                                {cash(
+                                  pack.local_fees,
+                                  pack.local_fees_currency || pack.currency,
+                                )}
+                              </small>
+                            )}
+                            {pack.remaining != null && (
+                              <small>
+                                {Number(pack.remaining) < 0
+                                  ? "Dépassement"
+                                  : "Budget restant"}{" "}
+                                :{" "}
+                                {cash(
+                                  Math.abs(Number(pack.remaining)),
+                                  pack.currency,
+                                )}
+                              </small>
+                            )}
+                          </details>
+                        </div>
+                        <button
+                          aria-label={"Choisir le voyage " + pack.name}
+                          onClick={() =>
+                            pick({ flight: pack.flight, hotel: pack.hotel })
+                          }
+                        >
+                          <ArrowUpRight size={16} />
+                        </button>
+                      </article>
+                    ))}
+                  {p.packages.length > 3 && (
+                    <button
+                      className="offer-more"
+                      onClick={() => setShowAllPacks(!showAllPacks)}
+                    >
+                      {showAllPacks
+                        ? "Afficher moins de combinaisons"
+                        : `Voir les ${p.packages.length - 3} autres combinaisons`}
+                    </button>
+                  )}
                 </section>
               )}
             </>
@@ -479,7 +628,7 @@ export function Planner({
           )}
           {p?.demo ? (
             <button className="underlink" onClick={onNew}>
-              Ouvrir une conversation avec LM Studio <ArrowRight size={15} />
+              Ouvrir une conversation avec Biliki <ArrowRight size={15} />
             </button>
           ) : (
             <form
