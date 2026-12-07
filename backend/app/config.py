@@ -31,11 +31,43 @@ class Settings(BaseSettings):
             if x.strip()
         }
 
+    # ==========================================================
+# CONFIGURATION DU MOTEUR D'INTELLIGENCE ARTIFICIELLE
+# Compatible API distante et serveur local
+# ==========================================================
+
     USE_OLLAMA: bool = True
+
     LLM_PROVIDER: str = "bionic"
+
     BIONIC_URL: str = "http://127.0.0.1:1235/v1"
     BIONIC_MODEL: str = "qwen/qwen3.5-9b"
-    LLM_TIMEOUT: int = 100
+
+    LLM_TIMEOUT: int = Field(default=120, ge=10, le=240)
+
+    LLM_CONNECT_TIMEOUT: int = Field(
+        default=10, ge=1, le=30
+    )
+
+    LLM_MAX_TOKENS: int = Field(
+        default=2048, ge=256, le=8192
+    )
+
+    LLM_TEMPERATURE: float = Field(
+        default=0.15, ge=0, le=2
+    )
+
+    LLM_HISTORY_LIMIT: int = Field(
+        default=10, ge=2, le=32
+    )
+
+    LLM_JSON_MODE: Literal[
+        "prompt", "json_object", "json_schema"
+    ] = "prompt"
+
+    LLM_REASONING_OFF: bool = False
+
+    LLM_LOCAL_PROBE: bool = False
     DUFFEL_TOKEN: str = ""
     DUFFEL_BASE_URL: str = "https://api.duffel.com"
     DUFFEL_MODE: str = "test"
