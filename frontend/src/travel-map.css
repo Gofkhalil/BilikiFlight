@@ -1,0 +1,37 @@
+/* BilikiFlight — styles isolés de la carte de voyage. */
+.bf-map-launch { display:flex; align-items:center; justify-content:center; gap:8px; width:100%; border:0; border-radius:9px; padding:12px; background:#2858d7; color:white; font:inherit; font-weight:650; cursor:pointer; margin:12px 0; }
+.bf-map-launch:hover { background:#1d45b5; }
+.bf-map-dialog { position:fixed; inset:0; margin:auto; box-sizing:border-box; width:min(1180px,96vw); max-width:96vw; max-height:92dvh; padding:0; border:1px solid #dce3eb; border-radius:16px; color:#142238; background:#fff; box-shadow:0 20px 80px #0f172a35; overflow:auto; font-family:inherit; }
+.bf-map-dialog::backdrop { background:rgba(15,28,46,.62); }
+.bf-map-dialog *, .bf-map-dialog *::before, .bf-map-dialog *::after { box-sizing:border-box; }
+.bf-map-header { display:flex; align-items:flex-start; justify-content:space-between; gap:18px; padding:22px 24px 16px; border-bottom:1px solid #e4e9f0; }
+.bf-map-header small { color:#385e91; font-size:11px; font-weight:750; letter-spacing:.13em; }
+.bf-map-header h2 { font-size:clamp(24px,3vw,35px); line-height:1.15; margin:5px 0; color:#142238; }
+.bf-map-header p { color:#52657d; margin:0; }
+.bf-map-close { display:grid; place-items:center; flex:none; width:39px; height:39px; border:1px solid #dce3eb; border-radius:9px; background:white; color:#142238; cursor:pointer; }
+.bf-map-layout { display:grid; grid-template-columns:minmax(0,1fr) minmax(280px,340px); gap:16px; padding:16px 24px; }
+.bf-map-main { min-width:0; }
+.bf-map-canvas { width:100%; height:clamp(300px,56vh,570px); border:1px solid #dce3eb; border-radius:12px; background:#e9eef3; isolation:isolate; }
+.bf-map-tabs { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:10px; }
+.bf-map-tabs button { font:inherit; font-size:13px; background:white; border:1px solid #dce3eb; border-radius:8px; padding:8px 11px; cursor:pointer; color:#223957; }
+.bf-map-tabs button[aria-pressed=true] { color:white; background:#2858d7; border-color:#2858d7; }
+.bf-map-legend { display:flex; flex-wrap:wrap; gap:14px; font-size:12px; color:#52657d; padding:12px 0 0; }
+.bf-map-legend span { display:flex; gap:5px; align-items:center; }
+.bf-map-legend i { width:10px; height:10px; border-radius:50%; display:inline-block; }
+.bf-map-legend .airport { background:#2659da; }
+.bf-map-legend .hotel { background:#087c68; }
+.bf-map-legend .selected { background:#d97706; }
+.bf-map-panel { min-width:0; border:1px solid #e1e6ed; border-radius:12px; padding:14px; background:#f6f8fb; }
+.bf-map-panel h3 { margin:0 0 10px; font-size:17px; color:#142238; }
+.bf-map-panel label { display:flex; flex-direction:column; gap:5px; font-size:13px; font-weight:600; margin-bottom:13px; color:#243951; }
+.bf-map-panel select, .bf-map-panel input[type=number] { width:100%; min-width:0; padding:8px; color:#142238; font:inherit; border:1px solid #d5deea; border-radius:8px; background:white; }
+.bf-map-panel input[type=range] { width:100%; accent-color:#2858d7; }
+.bf-map-panel input:disabled { opacity:.55; }
+.bf-map-hint { font-size:12px; color:#52657d; margin:8px 0 12px; line-height:1.4; }
+.bf-map-list { display:grid; gap:8px; max-height:220px; overflow:auto; }
+.bf-map-list article { background:white; padding:10px; border:1px solid #e1e6ed; border-radius:8px; display:grid; gap:4px; font-size:12px; overflow-wrap:anywhere; }
+.bf-map-list strong { font-size:14px; }
+.bf-map-list a { color:#2456c7; text-decoration:underline; }
+.bf-map-footer { font-size:12px; color:#52657d; padding:12px 24px 18px; border-top:1px solid #e4e9f0; }
+.bf-map-notice { color:#71531a; background:#fff7e3; padding:10px 12px; margin:10px; border-radius:8px; font-size:13px; }
+@media (max-width:760px) { .bf-map-layout { grid-template-columns:minmax(0,1fr); padding:12px; } .bf-map-header { padding:16px 12px; } .bf-map-canvas { height:340px; } .bf-map-list { max-height:260px; } .bf-map-footer { padding:12px; } }
